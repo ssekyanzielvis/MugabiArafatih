@@ -27,11 +27,11 @@ export default async function AdminLayout({
 
     return (
         <AdminThemeProvider>
-            <div className="admin-panel text-inherit min-h-screen antialiased">
-                <div className="flex h-screen overflow-hidden">
+            <div className="admin-panel text-inherit h-screen h-dvh overflow-hidden antialiased">
+                <div className="flex h-full overflow-hidden">
                     <AdminSidebar />
-                    <div className="flex-1 flex flex-col overflow-hidden">
-                        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 bg-inherit">
+                    <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+                        <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 md:p-6 lg:p-8 bg-inherit">
                             {children}
                         </main>
                     </div>

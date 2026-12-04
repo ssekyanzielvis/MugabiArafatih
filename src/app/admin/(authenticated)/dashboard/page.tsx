@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { BarChart3, Users, FileText, TrendingUp } from 'lucide-react'
+import { BarChart3, Users, FileText, TrendingUp, Images, PanelTop } from 'lucide-react'
 import Link from 'next/link'
 
 export default async function DashboardPage() {
@@ -57,7 +57,33 @@ export default async function DashboardPage() {
                 <h2 className="text-xl md:text-2xl font-bold mb-6 uppercase tracking-tight">
                     Quick Actions
                 </h2>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <Link
+                        href="/admin/homepage"
+                        className="admin-button p-6 text-left flex flex-col items-start gap-4 h-full"
+                    >
+                        <div className="w-12 h-12 border-2 flex items-center justify-center" style={{ borderColor: 'var(--admin-bg)' }}>
+                            <Images size={24} />
+                        </div>
+                        <div>
+                            <h3 className="font-bold uppercase text-base mb-2">Home Page</h3>
+                            <p className="text-sm opacity-70">Manage home images &amp; WhatsApp icon</p>
+                        </div>
+                    </Link>
+
+                    <Link
+                        href="/admin/tabs"
+                        className="admin-button p-6 text-left flex flex-col items-start gap-4 h-full"
+                    >
+                        <div className="w-12 h-12 border-2 flex items-center justify-center" style={{ borderColor: 'var(--admin-bg)' }}>
+                            <PanelTop size={24} />
+                        </div>
+                        <div>
+                            <h3 className="font-bold uppercase text-base mb-2">Navigation Tabs</h3>
+                            <p className="text-sm opacity-70">Create tabs &amp; control visitor visibility</p>
+                        </div>
+                    </Link>
+
                     <Link
                         href="/admin/content"
                         className="admin-button p-6 text-left flex flex-col items-start gap-4 h-full"
@@ -67,7 +93,7 @@ export default async function DashboardPage() {
                         </div>
                         <div>
                             <h3 className="font-bold uppercase text-base mb-2">Manage Content</h3>
-                            <p className="text-sm opacity-70">Edit website content and media</p>
+                            <p className="text-sm opacity-70">Edit About, Kinsmen &amp; Collaborate</p>
                         </div>
                     </Link>
 

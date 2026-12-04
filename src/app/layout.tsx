@@ -25,7 +25,7 @@ const poppins = Poppins({
 })
 
 export const metadata: Metadata = {
-    title: 'Professional Portfolio - Mugabi Arafatih',
+    title: 'Mugabi Arafatih',
     description: 'Showcasing expertise and collaboration opportunities',
     keywords: ['portfolio', 'professional', 'developer', 'collaboration'],
     authors: [{ name: 'Mugabi Arafatih' }],

@@ -66,7 +66,7 @@ export default function SettingsPage() {
 
     const sections = [
         { id: 'header', label: 'Header' },
-        { id: 'home', label: 'Home Section' },
+        { id: 'home', label: 'About Section' },
         { id: 'kinsmen', label: 'Kinsmen Section' },
         { id: 'collaborate', label: 'Collaborate Section' },
         { id: 'social_links', label: 'Social Links' },

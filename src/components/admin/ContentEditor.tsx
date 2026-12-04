@@ -210,7 +210,7 @@ export default function ContentEditor({ section, onSave }: ContentEditorProps) {
         <div className="admin-card p-6">
             <h3 className="text-xl font-bold mb-6 uppercase tracking-widest flex items-center">
                 <span className="w-2 h-2 bg-inherit invert mr-2"></span>
-                {section.charAt(0).toUpperCase() + section.slice(1)} Content
+                {section === 'home' ? 'About' : section.charAt(0).toUpperCase() + section.slice(1)} Content
             </h3>
             
             <form onSubmit={handleSubmit} className="space-y-6">
