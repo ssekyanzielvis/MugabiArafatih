@@ -12,6 +12,7 @@ import {
     DEFAULT_HOMEPAGE_SETTINGS,
     WhatsAppPosition,
     formatWhatsAppRegistrationHref,
+    validateWhatsAppNumberInput,
 } from '@/types/homepage.types'
 import {
     Upload,
@@ -39,6 +40,9 @@ import {
     Monitor,
     RefreshCw,
     Search,
+    Phone,
+    RotateCcw,
+    Check,
 } from 'lucide-react'
 
 const VALID_IMAGE_TYPES = [
@@ -55,10 +59,14 @@ export default function HomePageManager() {
     const supabase = createClient()
     const fileInputRef = useRef<HTMLInputElement>(null)
     const replaceFileInputRef = useRef<HTMLInputElement>(null)
+    const whatsAppInputRef = useRef<HTMLInputElement>(null)
 
     const [activeTab, setActiveTab] = useState<'images' | 'whatsapp'>('images')
     const [images, setImages] = useState<HomepageImage[]>([])
     const [settings, setSettings] = useState<HomepageSettings>(DEFAULT_HOMEPAGE_SETTINGS)
+    const [savedWhatsAppUrl, setSavedWhatsAppUrl] = useState('')
+    const [deletingNumber, setDeletingNumber] = useState(false)
+    const [copiedLink, setCopiedLink] = useState(false)
     const [loading, setLoading] = useState(true)
     const [setupNeeded, setSetupNeeded] = useState(false)
 
@@ -131,10 +139,12 @@ export default function HomePageManager() {
 
             if (setRes.ok) {
                 const setData = await setRes.json()
-                setSettings({
+                const merged = {
                     ...DEFAULT_HOMEPAGE_SETTINGS,
                     ...setData,
-                })
+                }
+                setSettings(merged)
+                setSavedWhatsAppUrl(merged.whatsapp_url || '')
             } else {
                 const err = await setRes.json().catch(() => ({}))
                 if (
@@ -586,6 +596,20 @@ export default function HomePageManager() {
     // Save WhatsApp settings
     async function handleSaveSettings(e: React.FormEvent) {
         e.preventDefault()
+
+        const validationWarning = validateWhatsAppNumberInput(settings.whatsapp_url)
+        if (validationWarning) {
+            showToast('error', validationWarning)
+            whatsAppInputRef.current?.focus()
+            return
+        }
+
+        if (settings.whatsapp_enabled && !settings.whatsapp_url.trim()) {
+            showToast('error', 'Please enter a WhatsApp phone number before enabling the icon.')
+            whatsAppInputRef.current?.focus()
+            return
+        }
+
         setSavingSettings(true)
         try {
             const res = await fetch('/api/homepage/settings', {
@@ -600,14 +624,69 @@ export default function HomePageManager() {
             }
 
             const saved = await res.json()
-            setSettings({ ...DEFAULT_HOMEPAGE_SETTINGS, ...saved })
-            showToast('success', 'WhatsApp registration button settings saved!')
+            const merged = { ...DEFAULT_HOMEPAGE_SETTINGS, ...saved }
+            setSettings(merged)
+            setSavedWhatsAppUrl(merged.whatsapp_url || '')
+            showToast('success', 'WhatsApp number & registration settings saved!')
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : 'Failed to save settings'
             showToast('error', msg)
         } finally {
             setSavingSettings(false)
         }
+    }
+
+    async function handleDeleteWhatsAppNumber() {
+        if (
+            !confirm(
+                'Delete the configured WhatsApp number? This will also hide the WhatsApp icon on the Home page until a new number is added.'
+            )
+        ) {
+            return
+        }
+
+        setDeletingNumber(true)
+        try {
+            const res = await fetch('/api/homepage/settings', {
+                method: 'DELETE',
+            })
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}))
+                throw new Error(err.error || 'Failed to delete WhatsApp number')
+            }
+            const updated = await res.json()
+            const merged = { ...DEFAULT_HOMEPAGE_SETTINGS, ...updated }
+            setSettings(merged)
+            setSavedWhatsAppUrl('')
+            showToast('success', 'WhatsApp number deleted successfully!')
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : 'Failed to delete WhatsApp number'
+            showToast('error', msg)
+        } finally {
+            setDeletingNumber(false)
+        }
+    }
+
+    async function handleCopyWhatsAppLink() {
+        if (!resolvedWhatsAppPreviewHref) return
+        try {
+            await navigator.clipboard.writeText(resolvedWhatsAppPreviewHref)
+            setCopiedLink(true)
+            showToast('success', 'WhatsApp direct inbox link copied to clipboard!')
+            setTimeout(() => setCopiedLink(false), 2000)
+        } catch {
+            showToast('error', 'Could not copy link to clipboard')
+        }
+    }
+
+    function handleResetWhatsAppDefaults() {
+        setSettings((prev) => ({
+            ...prev,
+            whatsapp_position: DEFAULT_HOMEPAGE_SETTINGS.whatsapp_position,
+            whatsapp_prefill_message: DEFAULT_HOMEPAGE_SETTINGS.whatsapp_prefill_message,
+            whatsapp_hover_message: DEFAULT_HOMEPAGE_SETTINGS.whatsapp_hover_message,
+        }))
+        showToast('info', 'Position and messages reset to defaults — click Save to apply.')
     }
 
     const activeImages = images.filter((img) => img.is_active)
@@ -625,6 +704,7 @@ export default function HomePageManager() {
     })
 
     const isFiltered = filterStatus !== 'all' || searchQuery.trim().length > 0
+    const whatsAppValidationWarning = validateWhatsAppNumberInput(settings.whatsapp_url)
     const resolvedWhatsAppPreviewHref = formatWhatsAppRegistrationHref(
         settings.whatsapp_url,
         settings.whatsapp_prefill_message
@@ -711,10 +791,17 @@ export default function HomePageManager() {
                 <div className="border-2 p-5" style={{ borderColor: 'var(--admin-border)' }}>
                     <p className="text-xs font-bold uppercase opacity-60 tracking-wider">WhatsApp Icon</p>
                     <p className="text-lg font-bold mt-2 uppercase">
-                        {settings.whatsapp_enabled
-                            ? `Visible (${settings.whatsapp_position})`
-                            : 'Hidden'}
+                        {!savedWhatsAppUrl
+                            ? 'No Number Set'
+                            : settings.whatsapp_enabled
+                                ? `Live (${settings.whatsapp_position})`
+                                : 'Hidden'}
                     </p>
+                    {savedWhatsAppUrl && (
+                        <p className="text-xs font-mono opacity-65 truncate mt-0.5">
+                            {savedWhatsAppUrl}
+                        </p>
+                    )}
                 </div>
             </div>
 
@@ -1175,6 +1262,108 @@ export default function HomePageManager() {
 
             {/* TAB 2: WHATSAPP REGISTRATION ICON SETTINGS */}
             {activeTab === 'whatsapp' && (
+                <div className="space-y-6">
+                    {/* Active WhatsApp Contact Number Summary & Quick Actions */}
+                    <div
+                        className={`border-2 p-5 md:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-l-8 ${
+                            savedWhatsAppUrl && settings.whatsapp_enabled
+                                ? 'border-l-green-500'
+                                : savedWhatsAppUrl
+                                    ? 'border-l-amber-500'
+                                    : 'border-l-gray-400'
+                        }`}
+                        style={{
+                            borderTopColor: 'var(--admin-border)',
+                            borderRightColor: 'var(--admin-border)',
+                            borderBottomColor: 'var(--admin-border)',
+                        }}
+                    >
+                        <div className="flex items-start gap-3.5 min-w-0">
+                            <div className="w-11 h-11 rounded-full bg-[#25D366] text-white flex items-center justify-center shrink-0">
+                                <Phone size={20} />
+                            </div>
+                            <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <p className="text-xs font-bold uppercase opacity-65 tracking-wider">
+                                        Current WhatsApp Inbox Number
+                                    </p>
+                                    <span
+                                        className={`text-[10px] px-2 py-0.5 font-bold uppercase tracking-wider ${
+                                            savedWhatsAppUrl && settings.whatsapp_enabled
+                                                ? 'bg-green-600 text-white'
+                                                : savedWhatsAppUrl
+                                                    ? 'bg-amber-600 text-white'
+                                                    : 'bg-gray-500 text-white'
+                                        }`}
+                                    >
+                                        {savedWhatsAppUrl && settings.whatsapp_enabled
+                                            ? 'Live on Home Page'
+                                            : savedWhatsAppUrl
+                                                ? 'Saved (Icon Hidden)'
+                                                : 'No Number Set'}
+                                    </span>
+                                </div>
+                                <p className="text-lg font-bold font-mono truncate">
+                                    {savedWhatsAppUrl || 'Not configured yet'}
+                                </p>
+                                <p className="text-xs opacity-65">
+                                    {savedWhatsAppUrl
+                                        ? 'Tapping the WhatsApp icon on the Home page opens directly into this number’s WhatsApp chat inbox.'
+                                        : 'Add a WhatsApp phone number below so visitors go directly to your WhatsApp inbox to register.'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => whatsAppInputRef.current?.focus()}
+                                className="border-2 px-3.5 py-2 text-xs font-bold uppercase inline-flex items-center gap-1.5 hover:opacity-75 cursor-pointer"
+                                style={{ borderColor: 'var(--admin-border)' }}
+                            >
+                                {savedWhatsAppUrl ? <Edit2 size={14} /> : <Plus size={14} />}
+                                <span>{savedWhatsAppUrl ? 'Edit Number' : 'Add Number'}</span>
+                            </button>
+
+                            {resolvedWhatsAppPreviewHref && !whatsAppValidationWarning && (
+                                <>
+                                    <a
+                                        href={resolvedWhatsAppPreviewHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="border-2 px-3.5 py-2 text-xs font-bold uppercase inline-flex items-center gap-1.5 hover:opacity-75"
+                                        style={{ borderColor: 'var(--admin-border)' }}
+                                        title="Open this WhatsApp inbox in a new tab to test"
+                                    >
+                                        <ExternalLink size={14} />
+                                        <span>Test Inbox</span>
+                                    </a>
+                                    <button
+                                        type="button"
+                                        onClick={handleCopyWhatsAppLink}
+                                        className="border-2 px-3.5 py-2 text-xs font-bold uppercase inline-flex items-center gap-1.5 hover:opacity-75 cursor-pointer"
+                                        style={{ borderColor: 'var(--admin-border)' }}
+                                    >
+                                        {copiedLink ? <Check size={14} /> : <Copy size={14} />}
+                                        <span>{copiedLink ? 'Copied' : 'Copy Link'}</span>
+                                    </button>
+                                </>
+                            )}
+
+                            {savedWhatsAppUrl && (
+                                <button
+                                    type="button"
+                                    disabled={deletingNumber}
+                                    onClick={handleDeleteWhatsAppNumber}
+                                    className="border-2 border-red-500 text-red-500 px-3.5 py-2 text-xs font-bold uppercase inline-flex items-center gap-1.5 hover:bg-red-500 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                    <Trash2 size={14} />
+                                    <span>{deletingNumber ? 'Deleting...' : 'Delete Number'}</span>
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
                 <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
                     {/* Settings Form */}
                     <form
@@ -1187,8 +1376,57 @@ export default function HomePageManager() {
                                 WhatsApp Registration Icon Settings
                             </h2>
                             <p className="text-sm opacity-70 mt-1">
-                                Control visibility, left/right screen position, destination link, and hover tooltip message.
+                                Add, edit, or delete the WhatsApp inbox number and control icon visibility, position, and hover tooltip.
                             </p>
+                        </div>
+
+                        {/* WhatsApp Phone Number (Primary Field) */}
+                        <div className="space-y-2">
+                            <label className="block text-sm font-bold uppercase opacity-80">
+                                WhatsApp Phone Number (Direct Inbox) *
+                            </label>
+                            <div className="flex gap-2">
+                                <input
+                                    ref={whatsAppInputRef}
+                                    type="text"
+                                    value={settings.whatsapp_url}
+                                    onChange={(e) =>
+                                        setSettings((prev) => ({
+                                            ...prev,
+                                            whatsapp_url: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="e.g. +256 756 933 395"
+                                    className="flex-1 px-4 py-3 border-2 bg-transparent font-mono font-medium"
+                                    style={{ borderColor: 'var(--admin-border)' }}
+                                />
+                                {settings.whatsapp_url && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setSettings((prev) => ({
+                                                ...prev,
+                                                whatsapp_url: '',
+                                            }))
+                                        }
+                                        className="px-3.5 border-2 text-xs font-bold uppercase hover:opacity-75 cursor-pointer"
+                                        style={{ borderColor: 'var(--admin-border)' }}
+                                        title="Clear input"
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                )}
+                            </div>
+                            {whatsAppValidationWarning ? (
+                                <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                                    <AlertTriangle size={14} className="shrink-0" />
+                                    <span>{whatsAppValidationWarning}</span>
+                                </p>
+                            ) : (
+                                <p className="text-xs opacity-65">
+                                    Enter the number with country code (e.g. <code className="font-mono">+256756933395</code>). When visitors tap the icon, WhatsApp automatically opens a direct chat inbox with this number.
+                                </p>
+                            )}
                         </div>
 
                         {/* Show / Hide Toggle */}
@@ -1199,7 +1437,7 @@ export default function HomePageManager() {
                             <div>
                                 <p className="font-bold text-sm uppercase">Show WhatsApp Icon</p>
                                 <p className="text-xs opacity-70 mt-0.5">
-                                    Turn off to completely hide the WhatsApp icon from the Home page
+                                    Turn off to hide the WhatsApp icon from visitors while keeping your number saved
                                 </p>
                             </div>
                             <button
@@ -1280,33 +1518,10 @@ export default function HomePageManager() {
                             </div>
                         </div>
 
-                        {/* WhatsApp Number or URL */}
-                        <div className="space-y-2">
-                            <label className="block text-sm font-bold uppercase opacity-80">
-                                WhatsApp Number or Registration Link
-                            </label>
-                            <input
-                                type="text"
-                                value={settings.whatsapp_url}
-                                onChange={(e) =>
-                                    setSettings((prev) => ({
-                                        ...prev,
-                                        whatsapp_url: e.target.value,
-                                    }))
-                                }
-                                placeholder="e.g. +256700123456 or https://wa.me/256700123456"
-                                className="w-full px-4 py-3 border-2 bg-transparent font-medium"
-                                style={{ borderColor: 'var(--admin-border)' }}
-                            />
-                            <p className="text-xs opacity-65">
-                                Enter a phone number with country code, a <code className="font-mono">https://wa.me/...</code> link, or a WhatsApp group invite link.
-                            </p>
-                        </div>
-
                         {/* Pre-filled Registration Message */}
                         <div className="space-y-2">
                             <label className="block text-sm font-bold uppercase opacity-80">
-                                Pre-filled WhatsApp Message (Optional)
+                                Pre-filled Inbox Message (Optional)
                             </label>
                             <input
                                 type="text"
@@ -1322,7 +1537,7 @@ export default function HomePageManager() {
                                 style={{ borderColor: 'var(--admin-border)' }}
                             />
                             <p className="text-xs opacity-65">
-                                Automatically pre-fills the WhatsApp chat box when visitors tap the icon.
+                                Automatically pre-fills the visitor’s message box inside your WhatsApp inbox (leave blank for an empty message box).
                             </p>
                         </div>
 
@@ -1350,18 +1565,18 @@ export default function HomePageManager() {
                             </p>
                         </div>
 
-                        {/* Resolved Destination Link Preview */}
-                        {resolvedWhatsAppPreviewHref && (
+                        {/* Resolved Direct Inbox Link Preview */}
+                        {resolvedWhatsAppPreviewHref && !whatsAppValidationWarning && (
                             <div
                                 className="p-3 border border-dashed text-xs font-mono break-all opacity-80"
                                 style={{ borderColor: 'var(--admin-border)' }}
                             >
-                                <span className="font-bold uppercase">Destination URL: </span>
+                                <span className="font-bold uppercase">Direct Inbox URL: </span>
                                 {resolvedWhatsAppPreviewHref}
                             </div>
                         )}
 
-                        <div className="pt-2">
+                        <div className="flex flex-wrap items-center gap-3 pt-2">
                             <button
                                 type="submit"
                                 disabled={savingSettings}
@@ -1369,8 +1584,21 @@ export default function HomePageManager() {
                             >
                                 <Save size={18} />
                                 <span>
-                                    {savingSettings ? 'Saving Settings...' : 'Save WhatsApp Settings'}
+                                    {savingSettings
+                                        ? 'Saving...'
+                                        : savedWhatsAppUrl
+                                            ? 'Save Changes'
+                                            : 'Add WhatsApp Number'}
                                 </span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleResetWhatsAppDefaults}
+                                className="border-2 px-5 py-3.5 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2 hover:opacity-75 cursor-pointer"
+                                style={{ borderColor: 'var(--admin-border)' }}
+                            >
+                                <RotateCcw size={15} />
+                                <span>Reset Defaults</span>
                             </button>
                         </div>
                     </form>
@@ -1413,6 +1641,7 @@ export default function HomePageManager() {
                             </div>
                         </div>
                     </div>
+                </div>
                 </div>
             )}
 

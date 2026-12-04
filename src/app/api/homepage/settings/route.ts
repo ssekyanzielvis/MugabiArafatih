@@ -73,7 +73,6 @@ export async function PUT(request: NextRequest) {
             payload.updated_by = user.id
         }
 
-        // Check if a settings row already exists
         const { data: existing } = await supabase
             .from('homepage_settings')
             .select('id')
@@ -111,6 +110,58 @@ export async function PUT(request: NextRequest) {
         console.error('Homepage settings PUT error:', error)
         return NextResponse.json(
             { error: 'Failed to save homepage settings' },
+            { status: 500 }
+        )
+    }
+}
+
+export async function DELETE() {
+    try {
+        const supabase = await createClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        const { data: existing } = await supabase
+            .from('homepage_settings')
+            .select('id')
+            .order('updated_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+
+        if (!existing?.id) {
+            revalidatePath('/')
+            return NextResponse.json({
+                ...DEFAULT_HOMEPAGE_SETTINGS,
+                whatsapp_url: '',
+                whatsapp_enabled: false,
+            })
+        }
+
+        const { data, error } = await supabase
+            .from('homepage_settings')
+            .update({
+                whatsapp_url: '',
+                whatsapp_enabled: false,
+                updated_at: new Date().toISOString(),
+            })
+            .eq('id', existing.id)
+            .select()
+            .single()
+
+        if (error) {
+            console.error('Error deleting WhatsApp number:', error)
+            return NextResponse.json({ error: error.message }, { status: 500 })
+        }
+
+        revalidatePath('/')
+        return NextResponse.json(data)
+    } catch (error) {
+        console.error('Homepage settings DELETE error:', error)
+        return NextResponse.json(
+            { error: 'Failed to delete WhatsApp number' },
             { status: 500 }
         )
     }

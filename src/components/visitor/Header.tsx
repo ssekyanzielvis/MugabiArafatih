@@ -18,7 +18,7 @@ interface HeaderProps {
 
 export default function Header({ tabs = DEFAULT_SYSTEM_TABS }: HeaderProps) {
     const pathname = usePathname()
-    const { getSectionStyle } = useTheme()
+    const { config, getSectionStyle } = useTheme()
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
     useEffect(() => {
@@ -100,11 +100,13 @@ export default function Header({ tabs = DEFAULT_SYSTEM_TABS }: HeaderProps) {
                     >
                         <div className="transform group-hover:scale-110 transition-transform duration-300">
                             <Image
-                                src="/logo.png"
-                                alt="Portfolio Logo"
-                                width={56}
-                                height={56}
-                                className="object-contain w-14 h-14 md:w-20 md:h-20 lg:w-28 lg:h-28"
+                                src="/brand-logo.png"
+                                alt="Mugabi Arafatih Logo"
+                                width={64}
+                                height={64}
+                                className={`object-contain w-10 h-10 md:w-12 md:h-12 lg:w-16 lg:h-16 ${
+                                    config.colorMode === 'light' ? 'invert' : ''
+                                }`}
                                 priority
                             />
                         </div>

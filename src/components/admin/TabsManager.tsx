@@ -640,9 +640,12 @@ export default function TabsManager() {
                 </div>
 
                 <div className="bg-black text-white px-6 py-4 flex items-center justify-between gap-4 overflow-x-auto border-2 border-neutral-800">
-                    <div className="font-bold text-sm tracking-widest uppercase shrink-0 opacity-90">
-                        MA
-                    </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        src="/brand-logo.png"
+                        alt="Mugabi Arafatih Logo"
+                        className="w-8 h-8 object-contain shrink-0"
+                    />
                     <div className="flex items-center gap-2 sm:gap-3">
                         {visibleTabs.length === 0 ? (
                             <span className="text-xs italic opacity-50">

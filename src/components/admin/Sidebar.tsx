@@ -90,11 +90,13 @@ export default function AdminSidebar() {
                     {!isCollapsed && (
                         <div className="flex items-center gap-2.5 min-w-0">
                             <Image
-                                src="/logo.png"
-                                alt="Portfolio Logo"
+                                src="/brand-logo.png"
+                                alt="Mugabi Arafatih Logo"
                                 width={36}
                                 height={36}
-                                className="object-contain shrink-0"
+                                className={`object-contain shrink-0 ${
+                                    theme === 'light' ? 'invert' : ''
+                                }`}
                                 priority
                             />
                             <div className="min-w-0">

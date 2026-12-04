@@ -9,14 +9,12 @@ import {
 
 interface WhatsAppFloatingButtonProps {
     settings: HomepageSettings
-    fallbackUrl?: string
     /** When true, renders positioned inside a relative preview container instead of viewport-fixed */
     previewMode?: boolean
 }
 
 export default function WhatsAppFloatingButton({
     settings,
-    fallbackUrl = '',
     previewMode = false,
 }: WhatsAppFloatingButtonProps) {
     const [isHovered, setIsHovered] = useState(false)
@@ -25,16 +23,20 @@ export default function WhatsAppFloatingButton({
         return null
     }
 
+    const resolvedHref = formatWhatsAppRegistrationHref(
+        settings.whatsapp_url,
+        settings.whatsapp_prefill_message
+    )
+
+    // On the public visitor page, do not display a broken WhatsApp icon if no number/link is configured
+    if (!previewMode && !resolvedHref) {
+        return null
+    }
+
     const position = settings.whatsapp_position === 'left' ? 'left' : 'right'
     const hoverMessage =
         (settings.whatsapp_hover_message || '').trim() ||
         DEFAULT_HOMEPAGE_SETTINGS.whatsapp_hover_message
-
-    const resolvedHref =
-        formatWhatsAppRegistrationHref(
-            settings.whatsapp_url || fallbackUrl,
-            settings.whatsapp_prefill_message
-        ) || 'https://wa.me/'
 
     const positionClasses = previewMode
         ? position === 'left'
@@ -78,15 +80,15 @@ export default function WhatsAppFloatingButton({
                 </div>
             </div>
 
-            {/* Tappable WhatsApp Icon Button */}
+            {/* Tappable WhatsApp Icon Button -> Opens Direct WhatsApp Inbox */}
             <a
-                href={resolvedHref}
+                href={resolvedHref || '#'}
                 target="_blank"
                 rel="noopener noreferrer"
                 onFocus={() => setIsHovered(true)}
                 onBlur={() => setIsHovered(false)}
                 onClick={(e) => {
-                    if (previewMode) e.preventDefault()
+                    if (previewMode || !resolvedHref) e.preventDefault()
                 }}
                 aria-label={hoverMessage}
                 className="group relative flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#25D366] hover:bg-[#20BA5A] text-white shadow-[0_6px_24px_rgba(37,211,102,0.45)] hover:shadow-[0_8px_28px_rgba(37,211,102,0.65)] ring-2 ring-white/80 transition-all duration-200 hover:scale-110 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#25D366]/60"

@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 export default async function HomePage() {
     const supabase = await createClient()
 
-    const [imagesResult, settingsResult, whatsappSocialResult] = await Promise.all([
+    const [imagesResult, settingsResult] = await Promise.all([
         supabase
             .from('homepage_images')
             .select('*')
@@ -25,14 +25,6 @@ export default async function HomePage() {
             .order('updated_at', { ascending: false })
             .limit(1)
             .maybeSingle(),
-        supabase
-            .from('social_links')
-            .select('url')
-            .eq('platform', 'whatsapp')
-            .eq('is_active', true)
-            .order('position', { ascending: true })
-            .limit(1)
-            .maybeSingle(),
     ])
 
     const images: HomepageImage[] = imagesResult.data || []
@@ -42,8 +34,6 @@ export default async function HomePage() {
               ...settingsResult.data,
           }
         : DEFAULT_HOMEPAGE_SETTINGS
-
-    const fallbackWhatsAppUrl = whatsappSocialResult.data?.url || ''
 
     return (
         <div className="w-full flex-1 flex flex-col items-center p-0 m-0">
@@ -60,10 +50,7 @@ export default async function HomePage() {
                 </div>
             )}
 
-            <WhatsAppFloatingButton
-                settings={settings}
-                fallbackUrl={fallbackWhatsAppUrl}
-            />
+            <WhatsAppFloatingButton settings={settings} />
         </div>
     )
 }
